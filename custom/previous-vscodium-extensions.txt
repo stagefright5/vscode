@@ -1,0 +1,11 @@
+# Extensions previously installed in VSCodium (~/.vscode-oss/extensions)
+# Note: local-themes.cyberpunk-scarlet-protocol-1.0.0 is a local-only theme (not on Open VSX).
+# It was backed up in /tmp/vscodium-backup-* before VSCodium removal.
+eamodio.gitlens-19.7.0-universal
+local-themes.cyberpunk-scarlet-protocol-1.0.0
+mszylkowski.materialsymbols-1.0.1-universal
+oxc.oxc-vscode-1.64.2-universal
+redhat.vscode-yaml-2.0.0-universal
+thang-nm.flow-icons-2.0.10-universal
+vira.vsc-vira-theme-2026.9.8-universal
+yzhang.markdown-all-in-one-3.6.2-universal
