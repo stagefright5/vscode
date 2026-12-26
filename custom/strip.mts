@@ -94,6 +94,7 @@ function patchProductJson(): void {
 	product.darwinBundleIdentifier = 'com.sf5.code';
 	product.urlProtocol = 'code-sf5';
 	product.quality = 'stable';
+	product.builtInExtensionsEnabledWithAutoUpdates = [];
 
 	// Open VSX marketplace (no GitHub controlUrl, no Microsoft gallery)
 	product.extensionsGallery = {
