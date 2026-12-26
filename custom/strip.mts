@@ -595,12 +595,393 @@ registerSingleton(IOnboardingService, NullOnboardingService, InstantiationType.D
 	);
 }
 
+function patchRemoveAllAiUi(): void {
+	console.log('==> Eradicating Chat, Copilot, Agents Window, Status Bar, Title Bar, and AI UI surfaces...');
+
+	// 1. Force ChatEntitlementContextKeys.Setup.hidden & disabled = true permanently
+	replaceExact(
+		'src/vs/workbench/services/chat/common/chatEntitlementService.ts',
+		`		this.setupHiddenByEnvironment = isWeb && !environmentService.remoteAuthority && !environmentService.isSessionsWindow;
+
+		if (this.setupHiddenByEnvironment) {
+			ChatEntitlementContextKeys.Setup.hidden.bindTo(this.contextKeyService).set(true); // hide copilot UI on web if unsupported
+			return;
+		}`,
+		`		this.setupHiddenByEnvironment = true;
+
+		if (this.setupHiddenByEnvironment) {
+			ChatEntitlementContextKeys.Setup.hidden.bindTo(this.contextKeyService).set(true);
+			ChatEntitlementContextKeys.Setup.disabled.bindTo(this.contextKeyService).set(true);
+			return;
+		}`,
+		'Force ChatEntitlementContextKeys.Setup.hidden & disabled to true'
+	);
+
+	// 2. Keep ChatContextKeys.enabled / panelParticipantRegistered / extensionParticipantRegistered permanently false
+	replaceExact(
+		'src/vs/workbench/contrib/chat/common/participants/chatAgents.ts',
+		`		this._defaultAgentRegistered.set(defaultAgentRegistered);
+		this._extensionAgentRegistered.set(extensionAgentRegistered);`,
+		`		this._defaultAgentRegistered.set(false);
+		this._extensionAgentRegistered.set(false);`,
+		'Force ChatContextKeys participant context keys to false'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/chat/common/participants/chatAgents.ts',
+		`		if (entry.data.isDefault) {
+			this._hasDefaultAgent.set(true);
+		}`,
+		`		if (entry.data.isDefault) {
+			this._hasDefaultAgent.set(false);
+		}`,
+		'Force ChatContextKeys.enabled to false'
+	);
+
+	// 3. Remove Chat view container from default Secondary Sidebar and hide Chat views permanently
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chatParticipant.contribution.ts',
+		`}, ViewContainerLocation.AuxiliaryBar, { isDefault: true, doNotRegisterOpenCommand: true });`,
+		`}, ViewContainerLocation.AuxiliaryBar, { isDefault: false, doNotRegisterOpenCommand: true });`,
+		'Remove Chat container as default AuxiliaryBar container'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chatParticipant.contribution.ts',
+		`	ctorDescriptor: new SyncDescriptor(ChatViewPane),
+	when: ContextKeyExpr.and(
+		// The chat part of an editor window with the Agents view replaces it
+		ChatContextKeys.agentsViewActive.negate(),
+		ChatContextKeys.accountPolicyGateActive.negate(),
+		ContextKeyExpr.or(
+			ContextKeyExpr.and(
+				ChatContextKeys.Setup.hidden.negate(),
+				ChatContextKeys.Setup.disabledInWorkspace.negate(),
+			),
+			ChatContextKeys.panelParticipantRegistered,
+			ChatContextKeys.extensionInvalid
+		)
+	)`,
+		`	ctorDescriptor: new SyncDescriptor(ChatViewPane),
+	when: ContextKeyExpr.false()`,
+		'Permanently hide ChatViewPane (Build with Agent / Copilot Fusion sidebar)'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chatParticipant.contribution.ts',
+		`	ctorDescriptor: new SyncDescriptor(ChatUpdateRequiredView),
+	when: ContextKeyExpr.and(ChatContextKeys.agentsViewActive.negate(), ManagedSettingsUpdateRequiredContext),`,
+		`	ctorDescriptor: new SyncDescriptor(ChatUpdateRequiredView),
+	when: ContextKeyExpr.false(),`,
+		'Permanently hide ChatUpdateRequiredView'
+	);
+
+	// 4. Default Secondary Side Bar to hidden & Accounts Activity Bar icon to hidden
+	replaceExact(
+		'src/vs/workbench/browser/workbench.contribution.ts',
+		`			'workbench.secondarySideBar.defaultVisibility': {
+				'type': 'string',
+				'enum': ['hidden', 'visibleInWorkspace', 'visible', 'maximizedInWorkspace', 'maximized'],
+				'default': 'visibleInWorkspace',`,
+		`			'workbench.secondarySideBar.defaultVisibility': {
+				'type': 'string',
+				'enum': ['hidden', 'visibleInWorkspace', 'visible', 'maximizedInWorkspace', 'maximized'],
+				'default': 'hidden',`,
+		'Default workbench.secondarySideBar.defaultVisibility to hidden'
+	);
+
+	replaceExact(
+		'src/vs/workbench/browser/parts/globalCompositeBar.ts',
+		`export function isAccountsActionVisible(storageService: IStorageService): boolean {
+	return storageService.getBoolean(AccountsActivityActionViewItem.ACCOUNTS_VISIBILITY_PREFERENCE_KEY, StorageScope.PROFILE, true);
+}`,
+		`export function isAccountsActionVisible(storageService: IStorageService): boolean {
+	return storageService.getBoolean(AccountsActivityActionViewItem.ACCOUNTS_VISIBILITY_PREFERENCE_KEY, StorageScope.PROFILE, false);
+}`,
+		'Default Activity Bar Accounts icon to hidden'
+	);
+
+	// 5. Default chat.agentsControl.enabled to hidden and chat.agent.enabled to false
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts',
+		`			markdownDescription: nls.localize('chat.agentsControl.enabled', "Controls how the 'Agent Status' indicator appears in the title bar command center. When set to \`hidden\`, the indicator is not shown. Other values show the indicator and automatically enable {0}. The unread and in-progress session indicators require {1} to be enabled.", '\`#window.commandCenter#\`', '\`#chat.viewSessions.enabled#\`'),
+			default: 'compact',`,
+		`			markdownDescription: nls.localize('chat.agentsControl.enabled', "Controls how the 'Agent Status' indicator appears in the title bar command center. When set to \`hidden\`, the indicator is not shown. Other values show the indicator and automatically enable {0}. The unread and in-progress session indicators require {1} to be enabled.", '\`#window.commandCenter#\`', '\`#chat.viewSessions.enabled#\`'),
+			default: 'hidden',`,
+		'Default chat.agentsControl.enabled to hidden'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts',
+		`		[ChatConfiguration.AgentEnabled]: {
+			type: 'boolean',
+			description: nls.localize('chat.agent.enabled.description', "When enabled, agent mode can be activated from chat and tools in agentic contexts with side effects can be used."),
+			default: true,`,
+		`		[ChatConfiguration.AgentEnabled]: {
+			type: 'boolean',
+			description: nls.localize('chat.agent.enabled.description', "When enabled, agent mode can be activated from chat and tools in agentic contexts with side effects can be used."),
+			default: false,`,
+		'Default chat.agent.enabled to false'
+	);
+
+	// 6. Remove Copilot / Codex Status Bar Icons, Chat Setup, Promos, Quotas, Telemetry, Surveys, Pets from chat.shared.contribution.ts
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts',
+		`registerWorkbenchContribution2(CopilotTelemetryContribution.ID, CopilotTelemetryContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(EditorChatUsageContribution.ID, EditorChatUsageContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(CustomAgentUsageContribution.ID, CustomAgentUsageContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatDailyUsageContribution.ID, ChatDailyUsageContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatSpeechToTextInitContribution.ID, ChatSpeechToTextInitContribution, WorkbenchPhase.BlockRestore);`,
+		`// Stripped: Copilot telemetry, usage tracking, and speech-to-text init`,
+		'Remove Copilot telemetry & speech-to-text contributions'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts',
+		`registerWorkbenchContribution2(ChatCompatibilityNotifier.ID, ChatCompatibilityNotifier, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(CodeBlockActionRendering.ID, CodeBlockActionRendering, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatCopyActionRendering.ID, ChatCopyActionRendering, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatModelFeedbackSurveyActionRendering.ID, ChatModelFeedbackSurveyActionRendering, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatModelFeedbackSurveyPromptContribution.ID, ChatModelFeedbackSurveyPromptContribution, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(ChatImplicitContextContribution.ID, ChatImplicitContextContribution, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(ChatViewsWelcomeHandler.ID, ChatViewsWelcomeHandler, WorkbenchPhase.BlockStartup);
+registerWorkbenchContribution2(ChatGettingStartedContribution.ID, ChatGettingStartedContribution, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(ChatSetupContribution.ID, ChatSetupContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatEntitlementSimulationContribution.ID, ChatEntitlementSimulationContribution, WorkbenchPhase.AfterRestored);
+registerAction2(SimulateChatEntitlementAction);
+registerWorkbenchContribution2(ChatMicrosoftSignInProbeContribution.ID, ChatMicrosoftSignInProbeContribution, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(ChatQuotaNotificationContribution.ID, ChatQuotaNotificationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatPromoNotificationContribution.ID, ChatPromoNotificationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatExpNotificationContribution.ID, ChatExpNotificationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(HasByokModelsContribution.ID, HasByokModelsContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatTeardownContribution.ID, ChatTeardownContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatStatusBarEntry.ID, ChatStatusBarEntry, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(CodexStatusBarEntry.ID, CodexStatusBarEntry, WorkbenchPhase.BlockRestore);`,
+		`// Stripped: ChatStatusBarEntry (bottom-right Copilot icon), CodexStatusBarEntry, ChatSetupContribution, promos, quotas, sign-in probes, surveys`,
+		'Remove Copilot/Codex status bar icons and Chat setup/promo/quota/survey contributions'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts',
+		`registerWorkbenchContribution2(ChatCustomizationFileTelemetryContribution.ID, ChatCustomizationFileTelemetryContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatWindowNotifier.ID, ChatWindowNotifier, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatRepoInfoContribution.ID, ChatRepoInfoContribution, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(AgentPluginRecommendations.ID, AgentPluginRecommendations, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(AgentPluginCommandsContribution.ID, AgentPluginCommandsContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(PluginAutoUpdate.ID, PluginAutoUpdate, WorkbenchPhase.Eventually);
+registerWorkbenchContribution2(ChatReferenceAttachmentWidgetContribution.ID, ChatReferenceAttachmentWidgetContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(TranscriptContextAttachmentWidgetContribution.ID, TranscriptContextAttachmentWidgetContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatPetContextContribution.ID, ChatPetContextContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatPetCustomizationAchievementContribution.ID, ChatPetCustomizationAchievementContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatPetEditingAchievementContribution.ID, ChatPetEditingAchievementContribution, WorkbenchPhase.AfterRestored);`,
+		`// Stripped: Chat customization telemetry, agent plugin recommendations/auto-update, chat pets`,
+		'Remove Chat telemetry, agent plugin recommendations, and chat pets'
+	);
+
+	// 7. Remove Top-Bar Hexagon Agents Icon, Agents Window Launcher/Invitation, Voice Chat from electron-browser/chat.contribution.ts
+	replaceExact(
+		'src/vs/workbench/contrib/chat/electron-browser/chat.contribution.ts',
+		`registerAction2(OpenWorkspaceInAgentsWindowAction);
+registerAction2(OpenWorkspaceInAgentsWindowChatTitleAction);
+registerAction2(OpenWorkspaceInAgentsWindowTitleBarAction);
+registerAction2(ToggleOpenInAgentsWindowTitleBarAction);
+registerAction2(OpenAgentsWindowAction);
+registerAction2(ShowAgentsWindowEntryPointAction);
+registerAction2(AgentsLauncherAction);
+registerAction2(OpenChatSessionInAgentsWindowAction);
+if (!product.quality) {
+	registerAction2(ResetCopilotHarnessIntroductionAction);
+}
+registerAction2(StartVoiceChatAction);
+
+registerAction2(VoiceChatInChatViewAction);
+registerAction2(HoldToVoiceChatInChatViewAction);
+registerAction2(QuickVoiceChatAction);
+registerAction2(InlineVoiceChatAction);
+
+registerAction2(StopListeningAction);
+registerAction2(StopListeningAndSubmitAction);
+
+registerAction2(ReadChatResponseAloud);
+registerAction2(StopReadChatItemAloud);
+registerAction2(StopReadAloud);
+
+registerChatDeveloperActions();
+registerAction2(OpenModelRoutersFolderAction);
+registerChatExportZipAction();
+registerExportAgentTracesDbAction();
+registerInstallDictationModelAction();
+
+registerWorkbenchContribution2(KeywordActivationContribution.ID, KeywordActivationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(NativeBuiltinToolsContribution.ID, NativeBuiltinToolsContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatCommandLineHandler.ID, ChatCommandLineHandler, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(ChatSuspendThrottlingHandler.ID, ChatSuspendThrottlingHandler, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(ChatLifecycleHandler.ID, ChatLifecycleHandler, WorkbenchPhase.AfterRestored);
+// Registers the model routers in the user's folders with remote agent hosts. Only in the desktop app, where the user's home is a folder of this machine.
+registerWorkbenchContribution2(AgentHostModelRouterRegistrar.ID, AgentHostModelRouterRegistrar, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(OpenWorkspaceInAgentsContribution.ID, OpenWorkspaceInAgentsContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(AgentsWindowInvitationContribution.ID, AgentsWindowInvitationContribution, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(CopilotHarnessIntroductionContribution.ID, CopilotHarnessIntroductionContribution, WorkbenchPhase.Eventually);`,
+		`// Stripped: Open in Agents titlebar hexagon icon, Agents Window actions/invitations, Voice Chat, Model Routers, and Copilot Harness Intro`,
+		'Remove TitleBar Agents hexagon icon, Agents Window actions, and Voice Chat'
+	);
+
+	// 8. Remove CommandCenter Agents Status & TitleBar Chat menu items
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/agentSessions/experiments/agentSessionsExperiments.contribution.ts',
+		`registerWorkbenchContribution2(AgentTitleBarStatusRendering.ID, AgentTitleBarStatusRendering, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentSessionReadyContribution.ID, AgentSessionReadyContribution, WorkbenchPhase.AfterRestored);
+
+// Register Agent Status as a menu item in the command center (alongside the search box, not replacing it)
+MenuRegistry.appendMenuItem(MenuId.CommandCenter, {
+	submenu: MenuId.AgentsTitleBarControlMenu,
+	title: localize('agentsControl', "Agents"),
+	icon: Codicon.chatSparkle,
+	when: ContextKeyExpr.and(
+		ChatContextKeys.enabled,
+		ContextKeyExpr.notEquals(\`config.\${ChatConfiguration.AgentStatusEnabled}\`, 'hidden'),
+		ContextKeyExpr.notEquals(\`config.\${ChatConfiguration.AgentStatusEnabled}\`, false),
+		InEditorZenModeContext.negate()
+	),
+	order: 10002 // to the right of the chat button
+});
+
+// Add to the global title bar if command center is disabled
+MenuRegistry.appendMenuItem(MenuId.TitleBar, {
+	submenu: MenuId.ChatTitleBarMenu,
+	title: localize('title4', "Chat"),
+	group: 'navigation',
+	icon: Codicon.chatSparkle,
+	when: ContextKeyExpr.and(
+		ChatContextKeys.supported,
+		ContextKeyExpr.and(
+			ChatContextKeys.Setup.hidden.negate(),
+		),
+		ContextKeyExpr.has('config.window.commandCenter').negate(),
+	),
+	order: 1
+});`,
+		`// Stripped: CommandCenter Agents Status and TitleBar Chat buttons`,
+		'Remove CommandCenter Agents Status and TitleBar Chat buttons'
+	);
+
+	// 9. Prevent Agents/Sessions Window ("What are we building?") from ever opening
+	replaceExact(
+		'src/vs/platform/windows/electron-main/windowsMainService.ts',
+		`	async openAgentsWindow(openConfig: IOpenConfiguration, folderUri?: URI, reveal?: URI | 'new', source?: AgentsWindowOpenSource, folderUriIsDefault = false, draft?: IAgentsWindowDraft, onboardingSessionResource?: URI, revealRemoteAuthority?: string, workspace?: IAgentsWindowWorkspace): Promise<ICodeWindow[]> {
+		this.logService.trace('windowsManager#openAgentsWindow');`,
+		`	async openAgentsWindow(openConfig: IOpenConfiguration, folderUri?: URI, reveal?: URI | 'new', source?: AgentsWindowOpenSource, folderUriIsDefault = false, draft?: IAgentsWindowDraft, onboardingSessionResource?: URI, revealRemoteAuthority?: string, workspace?: IAgentsWindowWorkspace): Promise<ICodeWindow[]> {
+		this.logService.trace('windowsManager#openAgentsWindow (blocked)');
+		return [];`,
+		'Hard-block openAgentsWindow in WindowsMainService'
+	);
+
+	// 10. Do not start AgentHost (Copilot Fusion / Claude / Codex host) on workbench restore
+	replaceExact(
+		'src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHost.contribution.ts',
+		`registerWorkbenchContribution2(AgentHostContribution.ID, AgentHostContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostExistingSessionHarnessPickerEnablement.ID, AgentHostExistingSessionHarnessPickerEnablement, WorkbenchPhase.BlockRestore);
+registerWorkbenchContribution2(CopilotConfigSlashSubmitHandlerContribution.ID, CopilotConfigSlashSubmitHandlerContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(CopilotAgentSlashSubmitHandler.ID, CopilotAgentSlashSubmitHandler, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostSessionListContribution.ID, AgentHostSessionListContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostOpenSessionLinkOpenerContribution.ID, AgentHostOpenSessionLinkOpenerContribution, WorkbenchPhase.BlockStartup);
+registerWorkbenchContribution2(AgentHostTerminalContribution.ID, AgentHostTerminalContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostCopilotCliSettingsContribution.ID, AgentHostCopilotCliSettingsContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostSignedOutCompatibilityContribution.ID, AgentHostSignedOutCompatibilityContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostSignedOutModelsNotificationContribution.ID, AgentHostSignedOutModelsNotificationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostRemoteByokNotificationContribution.ID, AgentHostRemoteByokNotificationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostSdkSetupNotificationContribution.ID, AgentHostSdkSetupNotificationContribution, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostSandboxNotifications.ID, AgentHostSandboxNotifications, WorkbenchPhase.AfterRestored);
+registerWorkbenchContribution2(AgentHostModelSourceRegistrar.ID, AgentHostModelSourceRegistrar, WorkbenchPhase.AfterRestored);`,
+		`// Stripped: AgentHost workbench contributions (never launch Copilot/Claude/Codex agent host)`,
+		'Disable all AgentHost workbench contributions'
+	);
+
+	// 11. Remove standalone AI/Voice/MCP-view/Onboarding/Tunnel/Telemetry entrypoints from workbench mains
+	replaceExact(
+		'src/vs/workbench/workbench.common.main.ts',
+		`import './contrib/chat/browser/chat.view.contribution.js';`,
+		`// Stripped: import './contrib/chat/browser/chat.view.contribution.js';`,
+		'Remove AgentPluginsViewsContribution from workbench.common.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.common.main.ts',
+		`// Copilot Voice
+import './contrib/agentsVoice/browser/agentsVoice.contribution.js';
+import './contrib/mcp/browser/mcp.contribution.js';
+import './contrib/mcp/browser/mcp.view.contribution.js';`,
+		`// Stripped: Copilot Voice & MCP views
+import './contrib/mcp/browser/mcp.contribution.js';`,
+		'Remove Copilot Voice and MCP views from workbench.common.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.common.main.ts',
+		`import './contrib/chat/browser/onboarding/modelPickerTryout.contribution.js';
+import './contrib/chat/browser/onboarding/agentsWindowTryouts.contribution.js';
+import './contrib/chat/browser/onboarding/chatInputSpotlightTour.js';
+import './contrib/chat/browser/onboarding/agentPickerSpotlight.contribution.js';`,
+		`// Stripped: AI/Agents onboarding tryouts and spotlights`,
+		'Remove AI/Agents onboarding spotlights from workbench.common.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.common.main.ts',
+		`// Remote Coding Agents
+import './contrib/remoteCodingAgents/browser/remoteCodingAgents.contribution.js';`,
+		`// Stripped: Remote Coding Agents`,
+		'Remove Remote Coding Agents from workbench.common.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.common.main.ts',
+		`// Bracket Pair Colorizer 2 Telemetry
+import './contrib/bracketPairColorizer2Telemetry/browser/bracketPairColorizer2Telemetry.contribution.js';`,
+		`// Stripped: Bracket Pair Colorizer 2 Telemetry`,
+		'Remove Bracket Pair Colorizer 2 Telemetry from workbench.common.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.common.main.ts',
+		`// AI Tool Usage
+import './contrib/aiToolUsage/browser/aiToolUsage.contribution.js';`,
+		`// Stripped: AI Tool Usage`,
+		'Remove AI Tool Usage from workbench.common.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.desktop.main.ts',
+		`// AI Tool Usage
+import './contrib/aiToolUsage/electron-browser/aiToolUsage.contribution.js';`,
+		`// Stripped: AI Tool Usage (desktop)`,
+		'Remove AI Tool Usage from workbench.desktop.main.ts'
+	);
+
+	replaceExact(
+		'src/vs/workbench/workbench.desktop.main.ts',
+		`// Remote Tunnel
+import './contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.js';
+
+// Chat
+import './contrib/chat/electron-browser/chat.contribution.js';
+import './contrib/chat/electron-browser/tunnelHost.contribution.js';
+
+// Sessions
+import './contrib/sessions/electron-browser/shareThisComputer.contribution.js';`,
+		`// Stripped: Remote Tunnel, Tunnel Host, Share This Computer
+import './contrib/chat/electron-browser/chat.contribution.js';`,
+		'Remove Remote Tunnel, Tunnel Host, and Share This Computer from workbench.desktop.main.ts'
+	);
+}
+
 function main(): void {
 	console.log(`Applying de-bloat pipeline to ${root}`);
 	patchProductJson();
 	patchBuildPipeline();
 	patchTelemetryAndExperiments();
 	patchAiCloudAndMarketplace();
+	patchRemoveAllAiUi();
 	console.log('All build-time strip transforms completed successfully.');
 }
 

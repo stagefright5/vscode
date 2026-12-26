@@ -46,7 +46,11 @@
   "workbench.settings.enableNaturalLanguageSearch": false,
   "workbench.commandPalette.showAskInChat": false,
   "workbench.commandPalette.experimental.enableNaturalLanguageSearch": false,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.editor.empty.hint": "hidden",
   "chat.disableAIFeatures": true,
+  "chat.agent.enabled": false,
+  "chat.agentsControl.enabled": "hidden",
   "update.mode": "none",
   "extensions.autoCheckUpdates": false,
   "extensions.autoUpdate": false
