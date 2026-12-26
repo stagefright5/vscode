@@ -13,9 +13,7 @@ cd "$REPO_ROOT"
 # Activate Node 24.x (>=24.23.0) via fnm if available
 if command -v fnm >/dev/null 2>&1; then
   eval "$(fnm env --shell bash)"
-  if fnm list | grep -q "24\.24\.0"; then
-    fnm use 24.24.0
-  fi
+  fnm use 24.24.0 || fnm use --install-if-missing
 fi
 
 # Use Apple Python 3.9 (/usr/bin/python3) which ships setuptools + distutils for node-gyp
