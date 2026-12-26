@@ -63,6 +63,18 @@ if [ ! -d "$BUILT_APP" ]; then
   exit 1
 fi
 
+echo "==> Step 3b: Installing native macOS Light/Dark/Clear/Tinted Assets.car"
+ASSETS_CAR="$SCRIPT_DIR/assets/icon/Assets.car"
+if [ ! -f "$ASSETS_CAR" ]; then
+  bash "$SCRIPT_DIR/build-icon.sh"
+fi
+cp "$ASSETS_CAR" "$BUILT_APP/Contents/Resources/Assets.car"
+if ! /usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$BUILT_APP/Contents/Info.plist" >/dev/null 2>&1; then
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Code - SF5" "$BUILT_APP/Contents/Info.plist"
+else
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIconName Code - SF5" "$BUILT_APP/Contents/Info.plist"
+fi
+
 echo "==> Step 4: Ad-hoc signing $BUILT_APP for macOS Apple Silicon"
 codesign --force --deep --sign - "$BUILT_APP"
 

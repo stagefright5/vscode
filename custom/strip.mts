@@ -976,9 +976,32 @@ import './contrib/chat/electron-browser/chat.contribution.js';`,
 	);
 }
 
+function patchAppIcons(): void {
+	console.log('==> Installing custom Code - SF5 app icon and workbench SVGs...');
+	const iconAssetsDir = path.join(import.meta.dirname, 'assets', 'icon');
+	const copies: ReadonlyArray<readonly [string, string]> = [
+		['code.icns', 'resources/darwin/code.icns'],
+		['code-icon.svg', 'src/vs/workbench/browser/media/code-icon.svg'],
+		['letterpress-dark.svg', 'src/vs/workbench/browser/parts/editor/media/letterpress-dark.svg'],
+		['letterpress-light.svg', 'src/vs/workbench/browser/parts/editor/media/letterpress-light.svg'],
+		['letterpress-hcDark.svg', 'src/vs/workbench/browser/parts/editor/media/letterpress-hcDark.svg'],
+		['letterpress-hcLight.svg', 'src/vs/workbench/browser/parts/editor/media/letterpress-hcLight.svg'],
+	];
+	for (const [srcName, dstRel] of copies) {
+		const srcPath = path.join(iconAssetsDir, srcName);
+		const dstPath = path.join(root, dstRel);
+		if (!fs.existsSync(srcPath)) {
+			throw new Error(`[strip.mts] Missing custom icon asset: ${srcPath}`);
+		}
+		fs.copyFileSync(srcPath, dstPath);
+		console.log(`  [ok] ${srcName} -> ${dstRel}`);
+	}
+}
+
 function main(): void {
 	console.log(`Applying de-bloat pipeline to ${root}`);
 	patchProductJson();
+	patchAppIcons();
 	patchBuildPipeline();
 	patchTelemetryAndExperiments();
 	patchAiCloudAndMarketplace();

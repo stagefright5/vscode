@@ -97,6 +97,49 @@ else
   FAIL=1
 fi
 
+# 6. Custom Code - SF5 app icon, native Light/Dark Assets.car, and in-app SVGs
+echo "--- 6. Checking custom app icon & macOS Light/Dark Assets.car ---"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ICON_SRC_DIR="$SCRIPT_DIR/assets/icon"
+
+ICON_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)
+if [ "$ICON_NAME" = "Code - SF5" ]; then
+  echo "  [ok] Info.plist CFBundleIconName = '$ICON_NAME'"
+else
+  echo "FAIL: Expected CFBundleIconName='Code - SF5', got '$ICON_NAME'"
+  FAIL=1
+fi
+
+APP_CAR="$APP_PATH/Contents/Resources/Assets.car"
+if [ -f "$APP_CAR" ]; then
+  CAR_INFO=$(/usr/bin/assetutil --info "$APP_CAR" 2>/dev/null || true)
+  if echo "$CAR_INFO" | rg -q "NSAppearanceNameAqua" && echo "$CAR_INFO" | rg -q "NSAppearanceNameDarkAqua" && echo "$CAR_INFO" | rg -q "ISAppearanceTintable"; then
+    echo "  [ok] Assets.car present with Light, Dark & Tinted/Clear appearances"
+  else
+    echo "FAIL: Assets.car missing expected Light/Dark/Tinted appearances"
+    FAIL=1
+  fi
+else
+  echo "FAIL: Missing $APP_CAR"
+  FAIL=1
+fi
+
+if cmp -s "$ICON_SRC_DIR/code.icns" "$APP_PATH/Contents/Resources/Code - SF5.icns"; then
+  echo "  [ok] Code - SF5.icns matches custom Rams Instrument icon"
+else
+  echo "FAIL: Code - SF5.icns does not match $ICON_SRC_DIR/code.icns"
+  FAIL=1
+fi
+
+for svg in code-icon.svg letterpress-dark.svg letterpress-light.svg letterpress-hcDark.svg letterpress-hcLight.svg; do
+  if cmp -s "$ICON_SRC_DIR/$svg" "$RES_APP/out/media/$svg"; then
+    echo "  [ok] out/media/$svg matches custom asset"
+  else
+    echo "FAIL: out/media/$svg does not match $ICON_SRC_DIR/$svg"
+    FAIL=1
+  fi
+done
+
 if [ "$FAIL" -ne 0 ]; then
   echo "VERIFICATION FAILED"
   exit 1
