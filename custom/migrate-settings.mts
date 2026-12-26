@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Migrates keybindings.json and settings.json from VSCodium (or a backup dir)
- * into ~/Library/Application Support/Code - OSS/User/, layers performance +
+ * into ~/Library/Application Support/Code - SF5/User/, layers performance +
  * experimental + privacy/de-AI settings, and configures ~/.code-sf5/argv.json.
  */
 
@@ -12,7 +12,7 @@ import * as path from 'node:path';
 const home = os.homedir();
 const customDir = import.meta.dirname;
 const sourceUserDir = process.argv[2] ?? path.join(home, 'Library', 'Application Support', 'VSCodium', 'User');
-const targetUserDir = path.join(home, 'Library', 'Application Support', 'Code - OSS', 'User');
+const targetUserDir = path.join(home, 'Library', 'Application Support', 'Code - SF5', 'User');
 const dataFolderDir = path.join(home, '.code-sf5');
 
 fs.mkdirSync(targetUserDir, { recursive: true });

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_PATH="${1:-/Applications/Code - OSS.app}"
+APP_PATH="${1:-/Applications/Code - SF5.app}"
 RES_APP="$APP_PATH/Contents/Resources/app"
 
 echo "==> Verifying built app bundle at: $APP_PATH"

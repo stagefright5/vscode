@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_OUT_DIR="$(dirname "$REPO_ROOT")/VSCode-darwin-arm64"
-APP_NAME="Code - OSS.app"
+APP_NAME="Code - SF5.app"
 TARGET_APP="/Applications/$APP_NAME"
 CLI_LINK="$HOME/.local/bin/code"
 

@@ -86,8 +86,8 @@ function patchProductJson(): void {
 	}
 
 	// Clean local app identity & paths (isolated from VSCodium's ~/.vscode-oss)
-	product.nameShort = 'Code - OSS';
-	product.nameLong = 'Code - OSS';
+	product.nameShort = 'Code - SF5';
+	product.nameLong = 'Code - SF5';
 	product.applicationName = 'code';
 	product.dataFolderName = '.code-sf5';
 	product.sharedDataFolderName = '.code-sf5-shared';
