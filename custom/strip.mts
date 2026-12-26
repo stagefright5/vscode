@@ -521,6 +521,77 @@ registerSingleton(IOnboardingService, NullOnboardingService, InstantiationType.D
 		}`,
 		'Disable GitHubCopilot managed-settings.json file watcher'
 	);
+
+	// 8. Guard all unguarded defaultChatAgent accesses across accounts & extension gallery/management
+	replaceExact(
+		'src/vs/workbench/services/accounts/browser/defaultAccount.ts',
+		`function toDefaultAccountConfig(defaultChatAgent: IDefaultChatAgent): IDefaultAccountConfig {
+	return {`,
+		`function toDefaultAccountConfig(defaultChatAgent: IDefaultChatAgent | undefined): IDefaultAccountConfig {
+	if (!defaultChatAgent) {
+		return {
+			preferredExtensions: [],
+			authenticationProvider: {
+				default: { id: '', name: '' },
+				enterprise: { id: '', name: '' },
+				enterpriseProviderConfig: '',
+				scopes: [],
+			},
+			entitlementUrl: '',
+			tokenEntitlementUrl: '',
+			mcpRegistryDataUrl: '',
+			managedSettingsUrl: '',
+		};
+	}
+	return {`,
+		'Guard toDefaultAccountConfig when defaultChatAgent is absent'
+	);
+
+	replaceExact(
+		'src/vs/platform/extensionManagement/common/extensionGalleryService.ts',
+		`				if (areSameExtensions(extension.identifier, { id: this.productService.defaultChatAgent.extensionId, })) {`,
+		`				if (this.productService.defaultChatAgent && areSameExtensions(extension.identifier, { id: this.productService.defaultChatAgent.extensionId, })) {`,
+		'Guard defaultChatAgent.extensionId in gallery query'
+	);
+
+	replaceExact(
+		'src/vs/platform/extensionManagement/common/extensionGalleryService.ts',
+		`		deprecated[this.productService.defaultChatAgent.extensionId.toLowerCase()] = {
+			disallowInstall: true,
+			extension: {
+				id: this.productService.defaultChatAgent.chatExtensionId,
+				displayName: 'GitHub Copilot Chat',
+				autoMigrate: { storage: false, donotDisable: true },
+				preRelease: this.productService.quality !== 'stable'
+			}
+		};`,
+		`		if (this.productService.defaultChatAgent) {
+			deprecated[this.productService.defaultChatAgent.extensionId.toLowerCase()] = {
+				disallowInstall: true,
+				extension: {
+					id: this.productService.defaultChatAgent.chatExtensionId,
+					displayName: 'GitHub Copilot Chat',
+					autoMigrate: { storage: false, donotDisable: true },
+					preRelease: this.productService.quality !== 'stable'
+				}
+			};
+		}`,
+		'Guard defaultChatAgent in extensionGalleryService control manifest'
+	);
+
+	replaceExact(
+		'src/vs/platform/extensionManagement/common/abstractExtensionManagementService.ts',
+		`		if (areSameExtensions(extension.identifier, { id: this.productService.defaultChatAgent.extensionId })) {`,
+		`		if (this.productService.defaultChatAgent && areSameExtensions(extension.identifier, { id: this.productService.defaultChatAgent.extensionId })) {`,
+		'Guard defaultChatAgent.extensionId in abstractExtensionManagementService'
+	);
+
+	replaceExact(
+		'src/vs/workbench/contrib/extensions/browser/extensionsWorkbenchService.ts',
+		`		if (!areSameExtensions(extension.identifier, { id: this.productService.defaultChatAgent.extensionId })) {`,
+		`		if (!this.productService.defaultChatAgent || !areSameExtensions(extension.identifier, { id: this.productService.defaultChatAgent.extensionId })) {`,
+		'Guard defaultChatAgent.extensionId in extensionsWorkbenchService'
+	);
 }
 
 function main(): void {
