@@ -89,10 +89,10 @@ function patchProductJson(): void {
 	product.nameShort = 'Code - OSS';
 	product.nameLong = 'Code - OSS';
 	product.applicationName = 'code';
-	product.dataFolderName = '.code-local';
-	product.sharedDataFolderName = '.code-local-shared';
-	product.darwinBundleIdentifier = 'local.code.oss';
-	product.urlProtocol = 'code-local';
+	product.dataFolderName = '.code-sf5';
+	product.sharedDataFolderName = '.code-sf5-shared';
+	product.darwinBundleIdentifier = 'com.sf5.code';
+	product.urlProtocol = 'code-sf5';
 	product.quality = 'stable';
 
 	// Open VSX marketplace (no GitHub controlUrl, no Microsoft gallery)

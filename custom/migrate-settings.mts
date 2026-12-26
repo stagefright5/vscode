@@ -2,7 +2,7 @@
 /**
  * Migrates keybindings.json and settings.json from VSCodium (or a backup dir)
  * into ~/Library/Application Support/Code - OSS/User/, layers performance +
- * experimental + privacy/de-AI settings, and configures ~/.code-local/argv.json.
+ * experimental + privacy/de-AI settings, and configures ~/.code-sf5/argv.json.
  */
 
 import * as fs from 'node:fs';
@@ -13,7 +13,7 @@ const home = os.homedir();
 const customDir = import.meta.dirname;
 const sourceUserDir = process.argv[2] ?? path.join(home, 'Library', 'Application Support', 'VSCodium', 'User');
 const targetUserDir = path.join(home, 'Library', 'Application Support', 'Code - OSS', 'User');
-const dataFolderDir = path.join(home, '.code-local');
+const dataFolderDir = path.join(home, '.code-sf5');
 
 fs.mkdirSync(targetUserDir, { recursive: true });
 fs.mkdirSync(dataFolderDir, { recursive: true });
@@ -62,7 +62,7 @@ for (const mapKey of ['files.watcherExclude', 'search.exclude']) {
 fs.writeFileSync(dstSettingsPath, JSON.stringify(mergedSettings, null, 2) + '\n', 'utf8');
 console.log(`[ok] Wrote merged settings.json -> ${dstSettingsPath} (${Object.keys(mergedSettings).length} keys)`);
 
-// 3. Configure ~/.code-local/argv.json (crash reporter off, GPU acceleration enabled)
+// 3. Configure ~/.code-sf5/argv.json (crash reporter off, GPU acceleration enabled)
 const argvPath = path.join(dataFolderDir, 'argv.json');
 const argvConfig = {
 	'enable-crash-reporter': false,
