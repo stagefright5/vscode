@@ -189,9 +189,10 @@ function patchBuildPipeline(): void {
 		const deps = merge(cleanedDeps, copilotRuntimePrebuilds, osProxyResolverPlatformPackage)`,
 		`		ensureOSProxyResolverPlatformPackage(platform, arch);
 		const osProxyResolverPlatformPackage = gulp.src(getOSProxyResolverPlatformFiles(platform, arch), { base: '.', dot: true, allowEmpty: true });
+		const editorViewPackage = gulp.src(['node_modules/@vscode/editor-view/**'], { base: '.', dot: true, allowEmpty: true });
 		// \`cleanedDeps\` has already dropped dot files; keep those of the platform packages.
-		const deps = merge(cleanedDeps, osProxyResolverPlatformPackage)`,
-		'Omit copilotRuntimePrebuilds from packaged deps'
+		const deps = merge(cleanedDeps, osProxyResolverPlatformPackage, editorViewPackage)`,
+		'Omit copilotRuntimePrebuilds and include @vscode/editor-view Rust/WASM GPU renderer'
 	);
 
 	replaceExact(

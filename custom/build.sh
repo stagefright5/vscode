@@ -41,6 +41,18 @@ node "$SCRIPT_DIR/strip.mts"
 echo "==> Step 2: Installing dependencies (frozen lockfile)"
 pnpm install --frozen-lockfile
 
+EDITOR_VIEW_VERSION="0.0.8"
+EDITOR_VIEW_DIR="$REPO_ROOT/node_modules/@vscode/editor-view"
+if [ ! -f "$EDITOR_VIEW_DIR/package.json" ] || ! jq -e --arg v "$EDITOR_VIEW_VERSION" '.version == $v' "$EDITOR_VIEW_DIR/package.json" >/dev/null 2>&1; then
+  echo "==> Step 2b: Fetching @vscode/editor-view@$EDITOR_VIEW_VERSION (Rust/WASM WebGPU renderer)"
+  TMP_EV=$(mktemp -d)
+  npm pack "@vscode/editor-view@$EDITOR_VIEW_VERSION" --pack-destination "$TMP_EV" >/dev/null
+  rm -rf "$EDITOR_VIEW_DIR"
+  mkdir -p "$EDITOR_VIEW_DIR"
+  tar -xzf "$TMP_EV"/vscode-editor-view-*.tgz -C "$EDITOR_VIEW_DIR" --strip-components=1
+  rm -rf "$TMP_EV"
+fi
+
 echo "==> Step 3: Building minified darwin-arm64 production bundle"
 pnpm run gulp vscode-darwin-arm64-min
 

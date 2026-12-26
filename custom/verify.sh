@@ -73,12 +73,18 @@ if [ -f "$RES_APP/node_modules.asar" ]; then
   fi
 fi
 
-# 4. Node compile cache check
-echo "--- 4. Checking pre-baked V8 Node compile cache ---"
+# 4. Node compile cache & Rust/WASM GPU renderer check
+echo "--- 4. Checking pre-baked V8 Node compile cache & @vscode/editor-view GPU renderer ---"
 if [ -d "$RES_APP/node-compile-cache" ]; then
   echo "  [ok] node-compile-cache present: $(ls -1 "$RES_APP/node-compile-cache" | tr '\n' ' ')"
 else
   echo "  [warn] node-compile-cache not present"
+fi
+if ls "$UNPACKED/@vscode/editor-view/dist/"*.wasm >/dev/null 2>&1; then
+  echo "  [ok] @vscode/editor-view Rust/WASM GPU renderer present"
+else
+  echo "FAIL: @vscode/editor-view WASM missing in $UNPACKED/@vscode/editor-view/dist/"
+  FAIL=1
 fi
 
 # 5. CLI check
