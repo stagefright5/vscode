@@ -33,7 +33,7 @@ echo "    repo:   $REPO_ROOT ($(git rev-parse --short HEAD))"
 cleanup_tracked_files() {
   echo "==> Restoring tracked upstream files to keep working tree clean..."
   cd "$REPO_ROOT"
-  git checkout -- . 2>/dev/null || true
+  git checkout -- ':!custom/' 2>/dev/null || true
 }
 trap cleanup_tracked_files EXIT
 

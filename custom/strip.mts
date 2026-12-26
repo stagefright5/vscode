@@ -208,7 +208,29 @@ function patchBuildPipeline(): void {
 		'build/lib/nodeCompileCache.ts',
 		`const nodeCompileCacheKinds = ['main', 'extension-host', 'shared-process', 'pty-host', 'agent-host'] as const;`,
 		`const nodeCompileCacheKinds = ['main', 'extension-host', 'shared-process', 'pty-host'] as const;`,
-		'Drop agent-host from nodeCompileCacheKinds'
+		'Drop agent-host from build nodeCompileCacheKinds'
+	);
+
+	replaceExact(
+		'build/lib/nodeCompileCache.ts',
+		`	try {
+		const env = createNodeCompileCacheGenerationEnvironment(portableDirectory);
+		await runCacheGeneration(paths.application, paths.cacheDirectory, env);`,
+		`	try {
+		if (platform === 'darwin') {
+			const appBundlePath = path.join(outputDirectory, \`\${product.nameLong}.app\`);
+			cp.execFileSync('codesign', ['--force', '--deep', '--sign', '-', appBundlePath], { stdio: 'inherit' });
+		}
+		const env = createNodeCompileCacheGenerationEnvironment(portableDirectory);
+		await runCacheGeneration(paths.application, paths.cacheDirectory, env);`,
+		'Ad-hoc codesign macOS .app before generating Node compile cache'
+	);
+
+	replaceExact(
+		'src/vs/base/node/nodeCompileCache.ts',
+		`export const nodeCompileCacheKinds = ['main', 'extension-host', 'shared-process', 'pty-host', 'agent-host'] as const;`,
+		`export const nodeCompileCacheKinds = ['main', 'extension-host', 'shared-process', 'pty-host'] as const;`,
+		'Drop agent-host from runtime nodeCompileCacheKinds'
 	);
 
 	replaceExact(
@@ -435,6 +457,69 @@ function patchAiCloudAndMarketplace(): void {
 		`		// Stripped: Cloud Changes sign-in disabled
 		this.registerResetAuthenticationAction();`,
 		'Disable Cloud Changes sign-in action'
+	);
+
+	// 6. Replace Welcome Onboarding 2026 (which hard-asserts product.defaultChatAgent at module load) with a no-op service
+	replaceExact(
+		'src/vs/workbench/contrib/welcomeOnboarding/browser/welcomeOnboarding.contribution.ts',
+		`// Load styles for the remaining onboarding variant.
+import './media/variationA.css';
+
+import { localize2 } from '../../../../nls.js';
+import { Categories } from '../../../../platform/action/common/actionCommonCategories.js';
+import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+import { IOnboardingService } from '../common/onboardingService.js';
+import { OnboardingVariationA } from './onboardingVariationA.js';
+
+registerSingleton(IOnboardingService, OnboardingVariationA, InstantiationType.Delayed);
+
+registerAction2(class extends Action2 {
+	constructor() {
+		super({
+			id: 'workbench.action.welcomeOnboarding2026',
+			title: localize2('welcomeOnboarding2026', "Welcome Onboarding 2026"),
+			category: Categories.Developer,
+			f1: true,
+		});
+	}
+
+	run(accessor: ServicesAccessor): void {
+		const onboardingService = accessor.get(IOnboardingService);
+		onboardingService.show();
+	}
+});`,
+		`import { Event } from '../../../../base/common/event.js';
+import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+import { IOnboardingService } from '../common/onboardingService.js';
+
+class NullOnboardingService implements IOnboardingService {
+	declare readonly _serviceBrand: undefined;
+	readonly onDidDismiss = Event.None;
+	show(): void { }
+}
+
+registerSingleton(IOnboardingService, NullOnboardingService, InstantiationType.Delayed);`,
+		'Replace Welcome Onboarding 2026 with NullOnboardingService'
+	);
+
+	// 7. Disable fs.watchFile() on /Library/Application Support/GitHubCopilot/managed-settings.json
+	replaceExact(
+		'src/vs/code/electron-main/main.ts',
+		`		if (fileManagedSettingsPath) {
+			const fileManagedSettingsService = disposables.add(new FileManagedSettingsService(URI.file(fileManagedSettingsPath), fileService, logService));
+			services.set(IFileManagedSettingsService, fileManagedSettingsService);
+		} else {
+			services.set(IFileManagedSettingsService, new NullFileManagedSettingsService());
+		}`,
+		`		if (false && fileManagedSettingsPath) {
+			const fileManagedSettingsService = disposables.add(new FileManagedSettingsService(URI.file(fileManagedSettingsPath), fileService, logService));
+			services.set(IFileManagedSettingsService, fileManagedSettingsService);
+		} else {
+			services.set(IFileManagedSettingsService, new NullFileManagedSettingsService());
+		}`,
+		'Disable GitHubCopilot managed-settings.json file watcher'
 	);
 }
 
